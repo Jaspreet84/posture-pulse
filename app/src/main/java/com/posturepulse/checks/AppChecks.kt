@@ -133,7 +133,12 @@ class AppChecks(private val ctx: Context) {
     }
 
     private fun unknownSources(): Finding {
-        val candidates = userApps.filter { it.requests(Manifest.permission.REQUEST_INSTALL_PACKAGES) }
+        // Include preinstalled apps too: Files by Google, Chrome and OEM file managers ship as system apps,
+        // and they are exactly the ones people switch this on for. Skip the app stores and the system
+        // package installer, which install apps by design.
+        val candidates = packages.filter {
+            it.requests(Manifest.permission.REQUEST_INSTALL_PACKAGES) && it.packageName !in INSTALLER_EXEMPT
+        }
         var readFailed = false
         val allowed = candidates.filter { p ->
             when (appOpMode("android:request_install_packages", p)) {
@@ -312,6 +317,15 @@ class AppChecks(private val ctx: Context) {
             "Notification access lets an app read every notification, including message text and one-time login " +
                 "codes, and dismiss them before you see them. Keep it only for smartwatch, automation or password " +
                 "manager apps you trust."
+
+        /** Apps whose whole job is installing apps; having install access is expected for them. */
+        val INSTALLER_EXEMPT: Set<String> by lazy {
+            TRUSTED_STORES + setOf(
+                "com.android.packageinstaller",
+                "com.google.android.packageinstaller",
+                "com.android.shell",
+            )
+        }
 
         val TRUSTED_STORES = setOf(
             "com.android.vending",            // Google Play
