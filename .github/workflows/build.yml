@@ -3,7 +3,6 @@ name: Build APK
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -37,8 +36,18 @@ jobs:
         with:
           name: posture-pulse-apk
           path: posture-pulse.apk
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Read app version
+        id: version
+        run: echo "name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - name: Publish release (direct APK download)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          name: Posture Pulse ${{ steps.version.outputs.name }}
+          make_latest: true
           files: posture-pulse.apk
+          body: |
+            Download `posture-pulse.apk` below and open it on your phone (Android 8+).
+            Allow "install unknown apps" for your browser when asked, then turn it back off.

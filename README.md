@@ -8,7 +8,7 @@ An Android app that audits your phone's security and privacy posture **on the de
 
 ## Install
 
-1. Open the latest [Build APK](../../actions/workflows/build.yml) run (or a [Release](../../releases)) and download `posture-pulse.apk`.
+1. On the phone, open the [latest release](../../releases/latest) and download `posture-pulse.apk`. Every push to `main` refreshes it.
 2. On the phone, open the file and allow your browser/file manager to *install unknown apps* when asked.
 3. Turn that permission back off afterwards. Posture Pulse will remind you if you forget.
 
