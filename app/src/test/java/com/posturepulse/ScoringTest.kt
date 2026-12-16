@@ -6,6 +6,7 @@ import com.posturepulse.checks.Scoring
 import com.posturepulse.checks.Severity
 import com.posturepulse.checks.Status
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScoringTest {
@@ -31,9 +32,23 @@ class ScoringTest {
         assertEquals(Scoring.score(base), Scoring.score(extra))
     }
 
-    @Test fun criticalFailCapsScore() {
+    @Test fun criticalFailKeepsScoreBelow60() {
         val findings = List(20) { f(Status.PASS, Severity.HIGH, "p$it") } + f(Status.FAIL, Severity.CRITICAL)
-        assertEquals(59, Scoring.score(findings))
+        // 120/130 = 92.3% scaled by 0.59 = 54
+        assertEquals(54, Scoring.score(findings))
+    }
+
+    @Test fun otherFindingsStillMoveScoreWithCriticalFail() {
+        val base = List(20) { f(Status.PASS, Severity.HIGH, "p$it") } + f(Status.FAIL, Severity.CRITICAL, "crit")
+        val worse = base.map { if (it.id == "p0") it.copy(status = Status.WARN) else it }
+        assertTrue(Scoring.score(worse) < Scoring.score(base))
+    }
+
+    @Test fun pointsLostForWarn() {
+        val all = listOf(f(Status.PASS, Severity.HIGH, "a"), f(Status.WARN, Severity.HIGH, "b"))
+        // lost 3 of 12 = 25
+        assertEquals(25, Scoring.pointsLost(all[1], all))
+        assertEquals(0, Scoring.pointsLost(all[0], all))
     }
 
     @Test fun emptyIsZero() {

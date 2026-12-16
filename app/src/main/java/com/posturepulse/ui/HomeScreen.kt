@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.posturepulse.checks.Finding
 import com.posturepulse.checks.Report
+import com.posturepulse.checks.Scoring
 import com.posturepulse.checks.Status
 
 private enum class Tab(val title: String, val statuses: Set<Status>) {
@@ -128,7 +129,7 @@ fun HomeScreen(vm: AuditViewModel = viewModel()) {
                     )
                 }
             }
-            items(shown, key = { it.id }) { FindingCard(it) }
+            items(shown, key = { it.id }) { FindingCard(it, Scoring.pointsLost(it, r.findings)) }
             item { PrivacyFooter() }
         }
     }
@@ -158,6 +159,13 @@ private fun ScoreHeader(r: Report, scanning: Boolean) {
             Column {
                 Text(r.grade, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
+                if (Scoring.hasCriticalFail(r.findings)) {
+                    Text(
+                        "A critical issue keeps this below 60 until it's fixed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = color,
+                    )
+                }
                 val bad = r.findings.count { it.status == Status.FAIL || it.status == Status.WARN }
                 Text("$bad of ${r.scoredCount} scored checks need attention", style = MaterialTheme.typography.bodyMedium)
                 Text(
@@ -175,7 +183,7 @@ private fun ScoreHeader(r: Report, scanning: Boolean) {
 }
 
 @Composable
-private fun FindingCard(f: Finding) {
+private fun FindingCard(f: Finding, pointsLost: Int) {
     val dark = isSystemInDarkTheme()
     val ctx = LocalContext.current
     var expanded by rememberSaveable(f.id) { mutableStateOf(false) }
@@ -199,6 +207,16 @@ private fun FindingCard(f: Finding) {
                     "${f.status.label()} · ${f.category.title} · ${f.severity.name.lowercase().replaceFirstChar { it.uppercase() }} impact",
                     style = MaterialTheme.typography.labelMedium,
                     color = f.status.color(dark),
+                )
+                Text(
+                    when {
+                        f.status !in Scoring.SCORED -> "Doesn't count toward your score"
+                        pointsLost > 0 -> "Costs you about $pointsLost point${if (pointsLost == 1) "" else "s"}"
+                        f.status == Status.PASS -> "Full points"
+                        else -> "Costs you less than 1 point"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(f.guidance, style = MaterialTheme.typography.bodyMedium)
